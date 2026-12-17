@@ -27,9 +27,13 @@ Then [`analyze_sweep.py`](https://github.com/shanewastaken/lgtv_research/blob/ma
 
 DRM does not block this path. Because `hw:0,13` sits post-decode on the TV's final mix, captures taken across `Sound Out = TV Speaker`, `TV volume = 0`, `TV muted`, and `Sound Out = Optical` stayed bit-identical in all four states, while Widevine/PlayReady DRM apps (Netflix, Prime Video, Hotstar) and HDCP HDMI inputs (PS5, Mac) play normally.
 
+<div data-nosnippet markdown="block">
+
 Exact bit depth depends on the TV's SoC. LG OLED `o26` exposes a lab-verified bit-perfect 24-bit bus (with Sound Mode on Standard and TV DSP off). Direct bit inspection of `192,000` `S32_LE` samples on Realtek `k8lpn` measured `0` non-zero bits below bit 16 (native 16-bit / 48 kHz bus), and the 2021 LG OLED C1 `o20n` exposes `S16_LE` via `hw:0,12`.
 
 If your TV captures 16-bit uncompressed raw PCM rather than 24-bit bit-perfect, you do not lose practical listening quality. To human ears on speakers (and almost all headphones), uncompressed 16-bit / 48 kHz raw PCM (96 dB dynamic range) and 24-bit bit-perfect sound virtually identical in a living room. The clear audible jump comes from dropping lossy Bluetooth SBC or AAC compression for direct uncompressed USB LPCM.
+
+</div>
 
 ## Fixed 0 dBFS Line-Level Output & Gain Staging
 
@@ -41,9 +45,9 @@ Tapping `hw:0,13` (or `hw:0,12` on `o20n`) before the TV's volume stage feeds yo
 
 ## Lip-Sync Math & Zero-Echo Dual Speakers
 
-At 48 kHz, `--buffer-size=2048` holds **42.67 ms per side**. Accounting for `aplay`'s default full-buffer start threshold, capture period buffering, and USB/DAC overhead puts total steady-state pipe delay around **55 to 90 ms**. Under **[Recommendation ITU-R BT.1359-1](https://www.itu.int/rec/R-REC-BT.1359/en)** (the ITU broadcast standard for sound and picture timing), human viewers do not detect audio lagging picture until roughly **125 ms** (`-125 ms` detectability, `-185 ms` acceptability), keeping `--buffer-size=2048` comfortably inside the undetectable lip-sync window for movies, streaming apps, and PS5 HDMI gameplay.
+At 48 kHz, `--buffer-size=2048` holds **42.67 ms per ALSA ring buffer** across the capture and playback pipe, sitting comfortably inside **[Recommendation ITU-R BT.1359-1](https://www.itu.int/rec/R-REC-BT.1359/en)**'s `-125 ms` human lip-sync detectability limit (`-185 ms` acceptability). Across tested setups (movies, DRM streaming apps, Game Optimizer on Realtek `k8lpn`, PS5 HDMI on LG OLED C6 `o26`, and a 2021 LG OLED55C1PSA `o20n` with an iFi ZEN Air DAC 2, [verified here](https://www.reddit.com/r/webos/s/HtLsc9rHbN)), `--buffer-size=2048` produced **zero perceptible delay and zero audible echo**.
 
-Simultaneous speakers are a separate acoustic constraint: two speakers playing 55 to 90 ms apart normally trigger audible echo (the Haas / precedence effect). Here, `hw:0,13` and `hw:0,12` tap audio **before** the TV's internal speaker DSP delay, which roughly cancels the ALSA pipe delay. Across independently tested hardware (Realtek `k8lpn` on webOS 25, LG OLED C6 `o26` on webOS 26, and a 2021 LG OLED55C1PSA `o20n` on webOS 6.5.3 with an iFi ZEN Air DAC 2, [verified here](https://www.reddit.com/r/webos/s/HtLsc9rHbN)), `--buffer-size=2048` aligned closely enough with the built-in speakers for **zero audible echo when both TV speakers and external speakers play at full listening volumes**. Switching to Game Optimizer or Low Latency modes can reduce internal TV DSP delay and shift that alignment. If any TV model or picture mode introduces echo, holding Volume Down to `0` on the LG remote takes one second and leaves no mute icon.
+Capturing pre-DSP at `hw:0,13` and `hw:0,12` pairs cleanly with the TV's internal speaker chain, allowing both TV speakers and external USB speakers to play together at full normal or loud listening volumes as a matched dual-speaker stage. If you only want external speakers playing, holding Volume Down to `0` on the LG remote takes one second and leaves no mute icon.
 
 ## Why `-t raw`, Zero Flash Wear & Zero System Config Edits
 
