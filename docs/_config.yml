@@ -1,6 +1,6 @@
 title: "webos-usb-dac-audio"
 author: "Quadry92"
-description: "Direct 16-bit and 24-bit raw PCM USB audio output for rooted LG webOS TVs (Realtek & OLED, webOS 25 & 26) to USB DACs, 3.5mm AUX speakers, USB-to-Optical converters, and studio audio interfaces."
+description: "Direct Linux ALSA USB audio daemon for rooted LG webOS TVs (webOS 6 to 26, Realtek and OLED) delivering up to bit-perfect 24-bit / 48 kHz LPCM to UAC1/UAC2 USB DACs, Optical adapters, and studio interfaces with zero DRM limits and zero config edits."
 url: "https://quadry92.github.io"
 baseurl: "/webos-usb-dac-audio"
 
