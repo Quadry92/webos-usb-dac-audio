@@ -37,8 +37,8 @@ Independent measurements in [`shanewastaken/lgtv_research`](https://github.com/s
 ### Automatic Daily Plug-In and Plug-Out With Zero DRM Blocking
 Because `hw:0,13` (or `hw:0,12` `dsnoop`) taps post-decoder LPCM on the final stereo mix, Widevine and PlayReady streaming apps (Prime Video, Netflix, Hotstar) and HDCP HDMI inputs (PS5, Mac) play without muting and remain bit-identical whether TV speakers are active, at volume `0`, muted, or set to Optical. Paste [Step 3](#step-3) once and close SSH for good. Plugging in your USB DAC starts playback within 3 seconds (`DAC_ID="auto"`, `CAPTURE_DEV="auto"`, `FORMAT="auto"`), unplugging stops `arecord` and `aplay` immediately at `0.0%` CPU and `~0.12 MB` idle RAM (`~1.8 MB` active, zero flash writes), and rebooting resumes automatically.
 
-### Lip-Sync Timing, Pre-DSP Dual Speakers, and Line-Level Gain
-At `--buffer-size=2048` (`42.67 ms` per side, roughly `55 to 90 ms` steady-state including `aplay` buffer start threshold, capture period, and USB overhead), latency stays comfortably inside **[Recommendation ITU-R BT.1359-1](https://www.itu.int/rec/R-REC-BT.1359/en)**'s `-125 ms` broadcast lip-sync detectability limit. Because `hw:0,13` and `hw:0,12` tap audio before the TV's internal speaker DSP delay, that internal processing roughly offsets the ALSA pipe delay. Across tested webOS 6 (`o20n`) and webOS 25 (`k8lpn`) sets, TV speakers and external USB speakers played together at full normal or loud volume with no audible echo, anchoring dialogue at screen height while external speakers widen stereo separation and bass. If Game Optimizer or Low Latency mode shifts your TV's speaker delay and introduces echo, holding Volume Down to `0` on the LG remote takes 1 second and avoids any on-screen mute icon.
+### Lip-Sync Timing and Full-Volume Dual Speakers
+At `--buffer-size=2048` (`42.67 ms` per ALSA ring buffer at 48 kHz), both the capture and playback buffers sit comfortably below **[Recommendation ITU-R BT.1359-1](https://www.itu.int/rec/R-REC-BT.1359/en)**'s `-125 ms` broadcast lip-sync detectability limit. Because `hw:0,13` and `hw:0,12` tap audio before the TV's internal speaker DSP delay, dual-speaker timing aligns cleanly across physically tested TVs (Realtek `k8lpn` on webOS 25 including Game Optimizer, LG OLED C1 `o20n` on webOS 6.5.3, and LG OLED C6 `o26` on webOS 26 with PS5 HDMI) with zero perceptible delay and zero audible echo. Both TV speakers and external USB speakers play together at full normal or loud volume, anchoring dialogue at screen height while external speakers widen stereo separation and bass. Only want external sound? Holding Volume Down to `0` on the LG remote takes 1 second and avoids any on-screen mute icon.
 
 ```text
 [ TV Internal ALSA Tap (hw:0,13 / hw:0,12) ] ──(Uncompressed 48kHz LPCM)──> [ snd-usb-audio + plughw: ] ──> [ USB DAC / Optical / Studio Monitors ]
@@ -61,6 +61,7 @@ Any rooted LG TV whose kernel ships `snd-usb-audio`, an ALSA capture tap, and wo
 
 Keep USB bus power in mind for desktop DACs and studio interfaces: [LG rates TV USB 2.0 ports at 5V / 500mA maximum](https://www.lg.com/us/support/help-library/lg-tv-troubleshooting-a-usb-device-not-recognized--20153139045698). Higher-draw hardware (such as the bus-powered iFi ZEN Air DAC 2 at up to ~3.55W max signal, or multi-channel studio interfaces) should connect through an AC-powered USB hub, or use an external DC power brick if your unit has one.
 
+<div data-nosnippet markdown="block">
 <details markdown="block">
 <summary><strong>16-bit vs. 24-bit Bit-Perfect: Does It Actually Matter? (Plus 3-Second SoC Bit Check)</strong></summary>
 
@@ -93,6 +94,7 @@ fi
 `true24bit: 0` means a native 16-bit bus. High `true24bit` with `bottom8: 0` means a true 24-bit bus.
 
 </details>
+</div>
 
 ---
 
@@ -125,7 +127,11 @@ for d in 0,10 0,11 0,12 0,13 0,14 0,15; do
 done
 ```
 
+<div data-nosnippet markdown="block">
+
 *(Non-zero bytes just means the tap is active, though some taps carry raw static like `hw:0,10` or `hw:0,12` on `o26`, so test active candidates in [Step 2](#step-2). For safely surveying untested LG models without opening audio nodes first, see `scripts/survey.sh` in [`shanewastaken/lgtv_research`](https://github.com/shanewastaken/lgtv_research)).*
+
+</div>
 
 ### Step 2: Live Full-Auto Test
 {: #step-2 }
@@ -144,6 +150,7 @@ echo "Detected -> DAC card: ${CARD:-NOT FOUND} | Tap: ${CAP:-NOT FOUND} | Format
 
 Slowly turn up your external amp or DAC knob. Once you hear clean sound, press `Ctrl+C` and move straight to [Step 3](#step-3).
 
+<div data-nosnippet markdown="block">
 <details markdown="block">
 <summary><strong>Only if Step 2 printed an error or you need a custom override (Click to expand)</strong></summary>
 
@@ -154,11 +161,12 @@ arecord -D "$CAP" -t raw -f "$FMT" -r 48000 -c 2 --buffer-size=2048 | aplay -D "
 ```
 
 </details>
+</div>
 
 ### Step 3: Paste-Once Automatic Hotplug Daemon (Full Auto)
 {: #step-3 }
 
-Detects your USB DAC via [`sound/usb/proc.c`](https://github.com/torvalds/linux/blob/master/sound/usb/proc.c) (`/proc/asound/card*/usbid` + `/dev/snd/pcmC*D*p`), auto-picks `hw:0,13` or `dsnoop` `hw:0,12` and `S32_LE` or `S16_LE`, handles Card IDs, numbers, or `card<N>` inputs cleanly, uses a universal `/proc` PID cleaner in `99-autodac`, kills stalled capture pipes with `killall -9` on unplug, and skips ALSA's [2 GiB WAV limit (`aplay.c`)](https://github.com/alsa-project/alsa-utils/blob/master/aplay/aplay.c):
+Detects your USB DAC via [`sound/usb/proc.c`](https://github.com/torvalds/linux/blob/master/sound/usb/proc.c) (`/proc/asound/card*/usbid` + `/dev/snd/pcmC*D*p`), auto-picks `hw:0,13` or `dsnoop` `hw:0,12` and `S32_LE` or `S16_LE`, handles Card IDs, numbers, or `card<N>` inputs cleanly, uses a universal `/proc` PID cleaner in `99-autodac`, breaks stalled capture pipes cleanly with `killall -9` on unplug, and skips ALSA's [2 GiB WAV limit (`aplay.c`)](https://github.com/alsa-project/alsa-utils/blob/master/aplay/aplay.c):
 
 ```bash
 for p in /proc/[0-9]*; do pid="${p#/proc/}"; [ "$pid" = "$$" ] && continue; [ -r "$p/cmdline" ] || continue; { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null | grep -q '/home/root/[a]uto-dac.sh' && kill "$pid" 2>/dev/null; done
